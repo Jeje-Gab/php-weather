@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:16
+    container_name: weather-app-db
+    environment:
+      POSTGRES_DB: weather_app
+      POSTGRES_USER: weather_user
+      POSTGRES_PASSWORD: weather_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - weather-network
+
+  app:
+    build: .
+    container_name: weather-app-backend
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: weather_app
+      DB_USERNAME: weather_user
+      DB_PASSWORD: weather_pass
+    networks:
+      - weather-network
+    command: sh -c "composer install && php artisan migrate --force && php artisan serve --host=0.0.0.0 --port=8000"
+
+  frontend:
+    build: ./frontend
+    container_name: weather-app-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - app
+    networks:
+      - weather-network
+    environment:
+      - VITE_API_URL=http://localhost:8000/api
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  weather-network:
+    driver: bridge
